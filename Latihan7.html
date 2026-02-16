@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yuk Masak!💗</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+
+<style>
+body{
+margin:0;
+font-family:'Press Start 2P', cursive;
+color:white;
+text-align:center;
+background:#ffb6d9;
+overflow-x:hidden;
+}
+
+/* PIXEL WALL */
+body::before{
+content:"";
+position:fixed;
+width:100%;
+height:100%;
+background:
+linear-gradient(#ff9ad5 50%, #ff7fc9 50%);
+background-size:100% 40px;
+z-index:-2;
+}
+
+/* FLOOR */
+body::after{
+content:"";
+position:fixed;
+bottom:0;
+width:100%;
+height:120px;
+background:#ff69b4;
+z-index:-1;
+}
+
+.panel{
+background:#ff69b4;
+border:6px solid white;
+box-shadow:6px 6px 0px #d1006c;
+padding:12px;
+margin:10px;
+}
+
+button{
+font-family:'Press Start 2P';
+padding:8px;
+margin:5px;
+background:#ff2f92;
+border:4px solid white;
+color:white;
+}
+
+#ingredients{
+display:grid;
+grid-template-columns:repeat(4,1fr);
+gap:8px;
+margin-top:10px;
+}
+
+.ingredient{
+font-size:24px;
+padding:10px;
+background:#ffb3da;
+border:4px solid white;
+}
+
+#inventory{
+min-height:50px;
+margin-top:10px;
+}
+
+#achievements{
+font-size:10px;
+text-align:left;
+max-height:120px;
+overflow:auto;
+}
+
+#recipeModal{
+display:none;
+position:fixed;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+width:90%;
+max-width:420px;
+max-height:80%;
+overflow:auto;
+z-index:10;
+}
+</style>
+</head>
+<body>
+
+<div id="welcome" class="panel">
+<h3>👨‍🍳 Masak bareng? Yuk!</h3>
+
+<!-- Tambahan kata-kata di atas input -->
+<p style="font-size:12px;margin:4px;">Hope u like it!</p>
+<p style="font-size:8px;margin:4px;">~ by Mutey ~</p>
+
+<input id="username" placeholder="Nama Kamu"
+style="padding:8px;border:4px solid white;background:#ff2f92;color:white;">
+<br><br>
+<button onclick="startGame()">START 🍳</button>
+</div>
+
+<div id="game" style="display:none;">
+
+<div id="player" class="panel"></div>
+
+<div class="panel">
+SCORE: <span id="score">0</span><br>
+TIER: <span id="tier">Bronze 🥉</span>
+</div>
+
+<div class="panel">
+CUSTOMER MOOD: <span id="mood"></span><br>
+TIME LEFT: <span id="orderTime">15</span>s
+</div>
+
+<div class="panel">
+ORDER:<br>
+<div id="currentOrder"></div>
+<button onclick="generateOrder()">NEXT CUSTOMER 👥</button>
+</div>
+
+<button onclick="openRecipeBook()">📖 RECIPE BOOK</button>
+
+<h4>PILIH BAHAN</h4>
+<div id="ingredients"></div>
+
+<h4>INVENTORY</h4>
+<div id="inventory" class="panel"></div>
+
+<button onclick="cook()">COOK 🍲</button>
+
+<div class="panel">
+<h4>🏆 ACHIEVEMENTS</h4>
+<div id="achievements"></div>
+</div>
+
+</div>
+
+<div id="recipeModal" class="panel"></div>
+
+<script>
+let username="";
+let score=0;
+let inventory=[];
+let unlocked=[];
+let currentOrder=null;
+let moodType=null;
+let orderTimer=15;
+let timerInterval;
+
+const moods=[
+{name:"Happy 😊", time:60, bonus:10},
+{name:"Normal 😐", time:45, bonus:0},
+{name:"Angry 😡", time:15, bonus:-5},
+{name:"Sleepy 😴", time:30, bonus:0}
+];
+
+const tiers={
+common:[
+["🍳 Telur Dadar",["🥚","🧂"]],
+["🥪 Roti Keju",["🍞","🧀"]],
+["🍟 Friend Fries",["🥔","🧂"]]
+],
+uncommon:[
+["🍜 Ramen Orkay",["🍜","🥚","🍲"]],
+["🍕 Pizza Frenzy",["🍞","🧀","🍅"]],
+["🥗 Sesar Salad",["🥬","🍅","🥕"]]
+],
+rare:[
+["🍔 Burger Bangor",["🍞","🥩","🧀","🥬"]],
+["🍣 Sushi not Tei",["🍚","🦐","🥑"]],
+["🍩 Donat Pinkan Mambo",["🌾","🍫","🧈"]]
+],
+legend:[
+["🍖 Rendang Prancis",["🍖","🌶","🍯"]],
+["🍤 Tempu URAA",["🍤","🌾","🥚"]],
+["🍲 Sup Komplit",["🥕","🥔","🥬","🍲"]]
+],
+mythical:[
+["🌮 Taco Lava",["🌮","🌶","🥩","🧀"]],
+["🍝 Gacoan Creamy ",["🍝","🧈","🧀"]],
+["🥞 Pancake Berry",["🌾","🥚","🫐","🍓"]]
+],
+divine:[
+["👑 Golden Sushi",["🍚","🦐","🥑","🍯"]],
+["🔥 Dragon Steak",["🥩","🌶","🍯","🍄"]],
+["🌈 Rainbow Cake",["🌾","🍬","🫐","🍓","🥛"]]
+]
+};
+
+const secretRecipes=[
+["🥬 Bakwan Pak Win 👑",["🥚","🧅","🌶","🥬"]],
+["🥜 Batagor Mamang 😎",["🥜","🌶","🥚","🍞"]],
+["🧊 Es Teh Bunda 💕",["🧊","🍵"]]
+];
+
+const allIngredients=[
+"🥚","🍞","🧀","🥔","🍜","🍲","🍅","🥬","🥕","🥩",
+"🍚","🦐","🥑","🌾","🍫","🧈","🍖","🌶","🍯","🍤",
+"🍄","🫐","🍓","🥜","🧊","🍵","🧂","🌮","🍝","🧅","🥛"
+];
+
+function startGame(){
+username=document.getElementById("username").value||"CHEF 💗";
+document.getElementById("welcome").style.display="none";
+document.getElementById("game").style.display="block";
+document.getElementById("player").innerText="WELCOME "+username+" 👨‍🍳💗";
+renderIngredients();
+generateOrder();
+}
+
+function renderIngredients(){
+let c=document.getElementById("ingredients");
+allIngredients.forEach(i=>{
+let d=document.createElement("div");
+d.className="ingredient";
+d.innerText=i;
+d.onclick=()=>{inventory.push(i);updateInventory();}
+c.appendChild(d);
+});
+}
+
+function generateOrder(){
+clearInterval(timerInterval);
+let mood=moods[Math.floor(Math.random()*moods.length)];
+moodType=mood;
+orderTimer=mood.time;
+document.getElementById("mood").innerText=mood.name;
+document.getElementById("orderTime").innerText=orderTimer;
+let r=Math.random()*100;
+let pool;
+if(r<35) pool=tiers.common;
+else if(r<60) pool=tiers.uncommon;
+else if(r<78) pool=tiers.rare;
+else if(r<90) pool=tiers.legend;
+else if(r<97) pool=tiers.mythical;
+else pool=tiers.divine;
+if(mood.name.includes("Sleepy") && r>60) pool=tiers.common;
+currentOrder=pool[Math.floor(Math.random()*pool.length)];
+document.getElementById("currentOrder").innerText=currentOrder[0];
+inventory=[];
+updateInventory();
+timerInterval=setInterval(()=>{
+orderTimer--;
+document.getElementById("orderTime").innerText=orderTimer;
+if(orderTimer<=0){
+clearInterval(timerInterval);
+alert("Customer left 😭");
+generateOrder();
+}
+},1000);
+}
+
+function updateInventory(){
+document.getElementById("inventory").innerText=inventory.join(" ");
+}
+
+function cook(){
+let success=false;
+if(equalArray(currentOrder[1],inventory)){
+score+=20+moodType.bonus;
+unlock(currentOrder[0]);
+success=true;
+}
+secretRecipes.forEach(s=>{
+if(equalArray(s[1],inventory)){
+score+=60;
+unlock(s[0]);
+alert("SECRET UNLOCKED 👑✨ "+s[0]);
+success=true;
+}
+});
+if(success){
+alert("SUCCESS 👨‍🍳✨");
+generateOrder();
+}else{
+alert("FAILED 💔");
+}
+inventory=[];
+updateInventory();
+document.getElementById("score").innerText=score;
+updateTier();
+}
+
+function unlock(name){
+if(!unlocked.includes(name)){
+unlocked.push(name);
+renderAchievements();
+}
+}
+
+function renderAchievements(){
+let div=document.getElementById("achievements");
+div.innerHTML="";
+unlocked.forEach(u=>div.innerHTML+="✔ "+u+"<br>");
+}
+
+function equalArray(a,b){
+return a.length===b.length && a.every(v=>b.includes(v));
+}
+
+function updateTier(){
+let tier="Bronze 🥉";
+if(score>=150) tier="Silver 🥈";
+if(score>=400) tier="Gold 🥇";
+if(score>=800) tier="Diamond 💎";
+document.getElementById("tier").innerText=tier;
+}
+
+function openRecipeBook(){
+let modal=document.getElementById("recipeModal");
+let html="<h3>📖 RECIPE BOOK</h3>";
+for(let t in tiers){
+html+="<hr><b>"+t.toUpperCase()+"</b><br><br>";
+tiers[t].forEach(r=>{
+html+="🍽 "+r[0]+" = "+r[1].join(" ")+"<br><br>";
+});
+}
+html+="<hr><b>👑 SECRET RECIPES</b><br><br>";
+secretRecipes.forEach(s=>{
+if(unlocked.includes(s[0])){
+html+="✨ "+s[0]+" = "+s[1].join(" ")+"<br><br>";
+}else{
+html+="??? Secret Recipe ???<br><br>";
+}
+});
+html+="<button onclick='closeBook()'>CLOSE</button>";
+modal.innerHTML=html;
+modal.style.display="block";
+}
+
+function closeBook(){
+document.getElementById("recipeModal").style.display="none";
+}
+</script>
+
+</body>
+</html>
